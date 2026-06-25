@@ -1,25 +1,15 @@
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Alert,
-  Easing,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import {
-  addWaterDrinkGlass,
-  DEFAULT_WATER_GLASS_GOAL,
-  loadWaterDrinkToday,
-  removeWaterDrinkGlass,
-  waterDrinkProgressPercent,
-} from '../firebase/dailyTrackFirestore';
-import { getCurrentUser } from '../firebase/auth';
 import { useLayoutInsets } from '../hooks/useLayoutInsets';
+import { useWaterTrackerViewModel } from '../viewmodels/useWaterTrackerViewModel';
 import { Radius, Spacing } from '../theme/spacing';
 import { fontFamily, fontSize } from '../theme/typography';
 import { moderateScale } from '../utils/scaling';
@@ -34,134 +24,18 @@ const DROP_ICON_SIZE = moderateScale(44);
 const SIDE_BTN_SIZE = moderateScale(42);
 const WATER_FILL_TOP_RADIUS = moderateScale(14);
 
-const HYDRATION_MESSAGES = [
-  {
-    title: 'Awesome!',
-    subtitle: 'You have 60 minutes until your next glass of water.',
-  },
-  {
-    title: 'You rock!',
-    subtitle: 'Have your next glass of water after 60 min.',
-  },
-  {
-    title: 'Bottoms up Glup!',
-    subtitle: 'Get your next glass in 60 min.',
-  },
-  {
-    title: 'Way to go!',
-    subtitle: 'Every glass of water counts. Track another in 60 min.',
-  },
-  {
-    title: 'Half-way there!',
-    subtitle: 'Have your next glass of water after 60 min.',
-  },
-];
-
-function getHydrationCopy(glassesDrunk) {
-  const index = Math.max(0, glassesDrunk - 1) % HYDRATION_MESSAGES.length;
-  return HYDRATION_MESSAGES[index];
-}
-
 export default function WaterTrackerScreen() {
-  const navigation = useNavigation();
   const { contentTop, contentBottom } = useLayoutInsets({
     headerSpacing: Spacing.sm,
   });
-  const [glassesDrunk, setGlassesDrunk] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const goal = DEFAULT_WATER_GLASS_GOAL;
-  const progress = waterDrinkProgressPercent(glassesDrunk, goal);
-  const hydrationCopy = getHydrationCopy(glassesDrunk);
-  const fillAnim = useRef(new Animated.Value(progress)).current;
-
-  useEffect(() => {
-    Animated.timing(fillAnim, {
-      toValue: progress,
-      duration: 550,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [fillAnim, progress]);
-
-  const animatedFillHeight = fillAnim.interpolate({
-    inputRange: [0, 100],
-    outputRange: [0, GLASS_CIRCLE_SIZE],
-  });
-
-  const loadWater = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) {
-      setLoading(true);
-    }
-    try {
-      if (!getCurrentUser()?.uid) {
-        setGlassesDrunk(0);
-        if (!silent) {
-          Alert.alert('Sign in required', 'Sign in to track your water intake.');
-        }
-        return;
-      }
-      const glasses = await loadWaterDrinkToday();
-      setGlassesDrunk(glasses);
-    } catch (error) {
-      if (!silent) {
-        Alert.alert('Could not load water', error?.message ?? 'Try again.');
-      }
-    } finally {
-      if (!silent) {
-        setLoading(false);
-      }
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadWater();
-    }, [loadWater]),
-  );
-
-  const addGlass = useCallback(async () => {
-    if (busy || glassesDrunk >= goal) {
-      return;
-    }
-    setBusy(true);
-    const previous = glassesDrunk;
-    setGlassesDrunk((prev) => Math.min(goal, prev + 1));
-    try {
-      const next = await addWaterDrinkGlass();
-      setGlassesDrunk(Math.min(goal, next));
-    } catch (error) {
-      setGlassesDrunk(previous);
-      Alert.alert('Could not save', error?.message ?? 'Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, glassesDrunk, goal]);
-
-  const removeGlass = useCallback(async () => {
-    if (busy || glassesDrunk <= 0) {
-      return;
-    }
-    setBusy(true);
-    const previous = glassesDrunk;
-    setGlassesDrunk((prev) => Math.max(0, prev - 1));
-    try {
-      const next = await removeWaterDrinkGlass();
-      setGlassesDrunk(next);
-    } catch (error) {
-      setGlassesDrunk(previous);
-      Alert.alert('Could not save', error?.message ?? 'Try again.');
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, glassesDrunk]);
+  const vm = useWaterTrackerViewModel();
 
   return (
     <View style={styles.container}>
       <View style={[styles.headerSection, { paddingTop: contentTop }]}>
         <View style={styles.headerRow}>
           <Pressable
-            onPress={() => navigation.goBack()}
+            onPress={vm.handleBack}
             style={({ pressed }) => [
               styles.backButton,
               pressed && styles.backButtonPressed,
@@ -177,7 +51,7 @@ export default function WaterTrackerScreen() {
         </View>
       </View>
 
-      {loading ? (
+      {vm.loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={ACCENT} />
         </View>
@@ -190,19 +64,19 @@ export default function WaterTrackerScreen() {
         >
           <View style={styles.mainCard}>
             <Text style={styles.mainValue}>
-              {glassesDrunk} of {goal} Glasses
+              {vm.glassesDrunk} of {vm.goal} Glasses
             </Text>
             <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+              <View style={[styles.progressFill, { width: `${vm.progress}%` }]} />
             </View>
             <View style={styles.controlsRow}>
               <Pressable
-                onPress={removeGlass}
-                disabled={busy || glassesDrunk <= 0}
+                onPress={vm.removeGlass}
+                disabled={vm.busy || vm.glassesDrunk <= 0}
                 style={({ pressed }) => [
                   styles.sideIconBtn,
-                  (busy || glassesDrunk <= 0) && styles.actionBtnDisabled,
-                  pressed && !busy && glassesDrunk > 0 && styles.actionBtnPressed,
+                  (vm.busy || vm.glassesDrunk <= 0) && styles.actionBtnDisabled,
+                  pressed && !vm.busy && vm.glassesDrunk > 0 && styles.actionBtnPressed,
                 ]}
               >
                 <Ionicons name="remove" size={moderateScale(18)} color="#e5e7eb" />
@@ -211,7 +85,7 @@ export default function WaterTrackerScreen() {
                 <Animated.View
                   style={[
                     styles.waterFill,
-                    { height: animatedFillHeight },
+                    { height: vm.animatedFillHeight },
                   ]}
                 />
                 <Ionicons
@@ -222,18 +96,18 @@ export default function WaterTrackerScreen() {
                 />
               </View>
               <Pressable
-                onPress={addGlass}
-                disabled={busy || glassesDrunk >= goal}
+                onPress={vm.addGlass}
+                disabled={vm.busy || vm.glassesDrunk >= vm.goal}
                 style={({ pressed }) => [
                   styles.sideIconBtn,
-                  (busy || glassesDrunk >= goal) && styles.actionBtnDisabled,
+                  (vm.busy || vm.glassesDrunk >= vm.goal) && styles.actionBtnDisabled,
                   pressed &&
-                    !busy &&
-                    glassesDrunk < goal &&
+                    !vm.busy &&
+                    vm.glassesDrunk < vm.goal &&
                     styles.actionBtnPressed,
                 ]}
               >
-                {busy ? (
+                {vm.busy ? (
                   <ActivityIndicator color="#e5e7eb" size="small" />
                 ) : (
                   <Ionicons name="add" size={moderateScale(20)} color="#e5e7eb" />
@@ -242,8 +116,8 @@ export default function WaterTrackerScreen() {
             </View>
             <View style={styles.messageWrap}>
               <Text style={styles.glassInfoText}>1 Glass (250 Ml)</Text>
-              <Text style={styles.hydrationTitle}>{hydrationCopy.title}</Text>
-              <Text style={styles.hydrationSubtitle}>{hydrationCopy.subtitle}</Text>
+              <Text style={styles.hydrationTitle}>{vm.hydrationCopy.title}</Text>
+              <Text style={styles.hydrationSubtitle}>{vm.hydrationCopy.subtitle}</Text>
             </View>
           </View>
         </View>

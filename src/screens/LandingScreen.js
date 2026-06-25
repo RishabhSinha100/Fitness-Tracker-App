@@ -1,8 +1,8 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { Dimensions, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ROOT_ROUTES } from '../navigation/routeNames';
+import { useLandingViewModel } from '../viewmodels/useLandingViewModel';
 import { fontFamily, Typography } from '../theme/typography';
 import { Radius, Spacing, verticalScale } from '../theme/spacing';
 import { Colors } from '../theme/colors';
@@ -21,11 +21,8 @@ import Animated, {
 const { width, height } = Dimensions.get('window');
 
 export default function LandingScreen({ navigation }) {
+  const { handleContinue } = useLandingViewModel(navigation);
   const scale = useSharedValue(1);
-
-  const handleContinue = useCallback(() => {
-    navigation.replace(ROOT_ROUTES.LOGIN);
-  }, [navigation]);
 
   React.useEffect(() => {
     scale.value = withRepeat(

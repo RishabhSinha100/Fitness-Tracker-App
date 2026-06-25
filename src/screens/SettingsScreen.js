@@ -1,6 +1,9 @@
 import React from 'react';
+
+import { useSettingsViewModel } from '../viewmodels/useSettingsViewModel';
 import ScreenTemplate from './ScreenTemplate';
 
 export default function SettingsScreen() {
-  return <ScreenTemplate title="Nutrition" />;
+  const { title } = useSettingsViewModel();
+  return <ScreenTemplate title={title} />;
 }

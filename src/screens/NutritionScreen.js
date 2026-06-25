@@ -1,5 +1,4 @@
-import { useNavigation } from '@react-navigation/native';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,14 +10,11 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import { FOOD_RECOMMENDATION_CATEGORIES } from '../data/foodRecommendations';
-import { getCurrentUser } from '../firebase/auth';
 import {
-  foodsArrayToMap,
   formatServingLabel,
-  loadAllFoods,
 } from '../firebase/foodFirestore';
 import { useLayoutInsets } from '../hooks/useLayoutInsets';
-import { TAB_ROUTES } from '../navigation/routeNames';
+import { useNutritionViewModel } from '../viewmodels/useNutritionViewModel';
 import { Colors, PrimarySurface } from '../theme/colors';
 import { Radius, Spacing } from '../theme/spacing';
 import { fontSize, Fonts } from '../theme/typography';
@@ -119,43 +115,10 @@ function RecommendationCategoryCard({ category, foodById }) {
 }
 
 export default function NutritionScreen() {
-  const navigation = useNavigation();
+  const { loading, foodById, proteinFacts, handleBack } = useNutritionViewModel();
   const { contentTop, contentBottom } = useLayoutInsets({
     headerSpacing: Spacing.sm,
   });
-  const [loading, setLoading] = useState(true);
-  const [foodById, setFoodById] = useState({});
-
-  const handleBack = useCallback(() => {
-    navigation.getParent()?.navigate(TAB_ROUTES.HOME);
-  }, [navigation]);
-
-  const loadFoods = useCallback(async () => {
-    setLoading(true);
-    try {
-      if (!getCurrentUser()?.uid) {
-        setFoodById({});
-        return;
-      }
-      const foods = await loadAllFoods();
-      setFoodById(foodsArrayToMap(foods));
-    } catch (e) {
-      console.warn('[Nutrition] load foods:', e?.message);
-      setFoodById({});
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadFoods();
-  }, [loadFoods]);
-
-  const proteinFacts = useMemo(() => {
-    return Object.values(foodById)
-      .filter((food) => food?.proteinLevel)
-      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  }, [foodById]);
 
   return (
     <View style={styles.container}>

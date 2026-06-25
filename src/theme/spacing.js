@@ -1,5 +1,7 @@
 import { moderateScale, scale, verticalScale } from '../utils/scaling';
 
+export { Radius } from './radius';
+
 /** Horizontal screen gutter (~6% on 375pt baseline) */
 export const screenPadding = scale(22);
 
@@ -16,15 +18,6 @@ export const Spacing = {
   '4xl': moderateScale(32),
   screen: screenPadding,
   content: moderateScale(18),
-};
-
-export const Radius = {
-  sm: moderateScale(10),
-  md: moderateScale(14),
-  lg: moderateScale(18),
-  xl: moderateScale(22),
-  '2xl': moderateScale(24),
-  full: moderateScale(999),
 };
 
 export { verticalScale, scale };
